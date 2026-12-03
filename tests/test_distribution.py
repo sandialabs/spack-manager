@@ -316,7 +316,7 @@ def test_is_installed_true():
     status as something other than missing or absent.
     """
     spec = MockSpec("hdf5", "fake_valid_status")
-    result = distribution.is_installed(spec)
+    result = distribution.is_installed(spec, status_fn=MockSpec.install_status)
     assert result
 
 
@@ -326,7 +326,7 @@ def test_is_installed_missing():
     its status as missing.
     """
     spec = MockSpec("hdf5", spack.spec.InstallStatus.missing)
-    result = distribution.is_installed(spec)
+    result = distribution.is_installed(spec, status_fn=MockSpec.install_status)
     assert not result
 
 
@@ -336,7 +336,7 @@ def test_is_installed_absent():
     its status as absent.
     """
     spec = MockSpec("hdf5", spack.spec.InstallStatus.absent)
-    result = distribution.is_installed(spec)
+    result = distribution.is_installed(spec, status_fn=MockSpec.install_status)
     assert not result
 
 
@@ -350,7 +350,7 @@ def test_is_installed_missing_dependency():
         MockSpec("b", spack.spec.InstallStatus.missing),
     ]
     spec = MockSpec("hdf5", spack.spec.InstallStatus.installed, dependencies=deps)
-    result = distribution.is_installed(spec)
+    result = distribution.is_installed(spec, status_fn=MockSpec.install_status)
     assert not result
 
 

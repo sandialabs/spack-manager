@@ -32,6 +32,7 @@ except ImportError:
 import spack.main
 import spack.solver.asp
 import spack.spec
+import spack.store
 import spack.util.path
 import spack.util.spack_yaml
 from spack.paths import spack_root
@@ -550,11 +551,19 @@ class DistributionPackager:
             spack.util.spack_yaml.dump(data, outf, default_flow_style=False)
 
 
-def is_installed(spec):
+def _default_install_status(spec):
+    # Newer Spack (spack/spack#52658) moved install_status from Spec to Database
+    db = spack.store.STORE.db
+    if hasattr(db, "install_status"):
+        return db.install_status(spec)
+    return spec.install_status()
+
+
+def is_installed(spec, status_fn=_default_install_status):
     deps = list(spec.dependencies(deptype=("link", "run")))
     bad_statuses = [spack.spec.InstallStatus.absent, spack.spec.InstallStatus.missing]
-    dep_status = [x.install_status() not in bad_statuses for x in deps]
-    return all(dep_status) and spec.install_status() not in bad_statuses
+    dep_status = [status_fn(x) not in bad_statuses for x in deps]
+    return all(dep_status) and status_fn(spec) not in bad_statuses
 
 
 def correct_mirror_args(env, args):
