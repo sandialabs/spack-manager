@@ -14,12 +14,20 @@ on:
 
 jobs:
   unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: [3.8, 3.9, 3.12]
-        spack-version: [develop]
+        include:
+          - python-version: "3.8"
+            os: ubuntu-24.04
+            spack-version: develop
+          - python-version: 3.9
+            os: ubuntu-24.04
+            spack-version: develop
+          - python-version: "3.12"
+            os: ubuntu-latest
+            spack-version: develop
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }}
@@ -80,12 +88,20 @@ jobs:
     - name: Spack Style
       run: spack style -s import manager tests
   quick-commands:
-    runs-on: ubuntu-latest
+    runs-on:  ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: [3.8, 3.9]
-        spack-version: [develop]
+        include:
+          - python-version: "3.8"
+            os: ubuntu-24.04
+            spack-version: develop
+          - python-version: 3.9
+            os: ubuntu-24.04
+            spack-version: develop
+          - python-version: "3.12"
+            os: ubuntu-latest
+            spack-version: develop
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }}
