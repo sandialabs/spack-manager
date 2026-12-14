@@ -799,6 +799,55 @@ def test_DistributionPackager_configure_repos(tmpdir):
     assert expected == result_config["spack"]["repos"]
 
 
+def test_DistributionPackager_configure_spack_repos(tmpdir):
+    """
+    The packed repositories are also written to the bundled Spack's defaults scope
+    (spack/etc/spack/defaults/repos.yaml), with paths relative to that file: bootstrapping
+    deactivates the environment, and would otherwise use Spack's default (git) builtin
+    repository. The file survives remove_unwanted_artifacts.
+    """
+    package_repo = os.path.join(tmpdir.strpath, "mock_repo")
+    create_repo(package_repo)
+
+    data = spack.util.spack_yaml.syaml_dict()
+    data["mock_repo"] = package_repo
+    manifest = os.path.join(tmpdir.strpath, "base-env", "spack.yaml")
+    create_spack_manifest(manifest, extra_data={"repos": data})
+    env = spack.environment.Environment(os.path.dirname(manifest))
+
+    root = os.path.join(tmpdir.strpath, "root")
+    pkgr = distribution.DistributionPackager(env, root)
+    pkgr.configure_package_repos()
+    pkgr.configure_spack_repos()
+
+    pkgr.remove_unwanted_artifacts()
+
+    scope_dir = os.path.join(pkgr.spack_dir, "etc", "spack", "defaults")
+    with open(os.path.join(scope_dir, "repos.yaml")) as f:
+        repos = spack.util.spack_yaml.load(f)["repos"]
+
+    packed = os.path.join(pkgr.package_repos, os.path.basename(package_repo))
+    assert repos == {"mock_repo": os.path.relpath(packed, scope_dir)}
+    assert not os.path.isabs(repos["mock_repo"])
+    resolved = os.path.join(scope_dir, repos["mock_repo"])
+    assert os.path.realpath(resolved) == os.path.realpath(packed)
+    assert os.path.isdir(resolved)
+
+
+def test_DistributionPackager_configure_spack_repos_without_repos(tmpdir):
+    """Without packed repositories no repos.yaml is written."""
+    manifest = os.path.join(tmpdir.strpath, "base-env", "spack.yaml")
+    create_spack_manifest(manifest)
+    env = spack.environment.Environment(os.path.dirname(manifest))
+
+    pkgr = distribution.DistributionPackager(env, os.path.join(tmpdir.strpath, "root"))
+    pkgr.configure_spack_repos()
+
+    assert not os.path.exists(
+        os.path.join(pkgr.spack_dir, "etc", "spack", "defaults", "repos.yaml")
+    )
+
+
 def test_DistributionPackager_configure_package_settings(tmpdir):
     """
     This test verifies that `configure_package_settings` copies the contents of

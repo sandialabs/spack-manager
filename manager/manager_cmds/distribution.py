@@ -257,6 +257,8 @@ class DistributionPackager:
         self.binary_mirror = os.path.join(self.path, "binary-mirror")
         self.bootstrap_mirror = os.path.join(self.path, "bootstrap-mirror")
         self.spack_dir = os.path.join(self.path, "spack")
+        # name -> path of each package repository copied into the distribution
+        self.packed_repos = spack.util.spack_yaml.syaml_dict()
 
         self._env = None
         self._cached_env = None
@@ -426,7 +428,8 @@ class DistributionPackager:
             repos[name] = os.path.join(
                 os.path.relpath(self.package_repos, self.env.path), basename
             )
-            shutil.copytree(repo, os.path.join(self.package_repos, basename))
+            self.packed_repos[name] = os.path.join(self.package_repos, basename)
+            shutil.copytree(repo, self.packed_repos[name])
 
         tty.msg(f"Adding repositories to env: {self.env.name}....")
         env = get_env_as_dict(self.env)
@@ -561,6 +564,28 @@ class DistributionPackager:
         tty.msg(f"Packing up Spack installation to {spack_install}....")
         ignore_these = ["var/spack/environments/*", "opt/*", ".git*", "etc/spack/include.yaml"]
         copy_files_excluding_pattern(spack_root, spack_install, ignore_these)
+        self.configure_spack_repos()
+
+    def configure_spack_repos(self):
+        """Write the packed repositories to the bundled Spack's defaults scope.
+
+        The environment's ``repos`` are not enough: bootstrapping (e.g. clingo) deactivates the
+        environment and uses the repositories of Spack's own scopes. Without this file those
+        are Spack's defaults, whose ``builtin`` is a git repository that is cloned on first use,
+        which fails on a machine without internet access. The file goes in ``etc/spack/defaults``
+        (it outranks ``defaults/base``) because ``remove_unwanted_artifacts`` removes everything
+        else in ``etc/spack``.
+        """
+        if not self.packed_repos:
+            return
+        scope_dir = os.path.join(self.spack_dir, "etc", "spack", "defaults")
+        os.makedirs(scope_dir, exist_ok=True)
+        repos = spack.util.spack_yaml.syaml_dict()
+        for name, path in self.packed_repos.items():
+            repos[name] = os.path.relpath(path, scope_dir)
+        tty.msg(f"Adding repositories to {os.path.join(scope_dir, 'repos.yaml')}....")
+        with open(os.path.join(scope_dir, "repos.yaml"), "w") as outf:
+            spack.util.spack_yaml.dump({"repos": repos}, outf, default_flow_style=False)
 
     def bundle_extra_data(self):
         if self.extra_data:
