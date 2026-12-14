@@ -848,6 +848,25 @@ def test_DistributionPackager_configure_spack_repos_without_repos(tmpdir):
     )
 
 
+def test_DistributionPackager_init_config_omits_environments_root(tmpdir, mutable_config):
+    """
+    Spack environments may not set config:environments_root, so `init_config` does not copy
+    it from the merged configuration: the new environment can still be read.
+    """
+    manifest = os.path.join(tmpdir.strpath, "base-env", "spack.yaml")
+    create_spack_manifest(manifest)
+    env = spack.environment.Environment(os.path.dirname(manifest))
+    pkgr = distribution.DistributionPackager(env, os.path.join(tmpdir.strpath, "root"))
+
+    mutable_config.set("config:environments_root", os.path.join(tmpdir.strpath, "envs"))
+    pkgr.init_config()
+
+    result_config = get_manifest(pkgr.env)
+    assert "environments_root" not in result_config["spack"].get("config", {})
+    with pkgr.env.write_transaction():  # reading the environment raises if it sets it
+        pass
+
+
 def test_DistributionPackager_configure_package_settings(tmpdir):
     """
     This test verifies that `configure_package_settings` copies the contents of

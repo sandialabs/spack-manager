@@ -330,6 +330,9 @@ class DistributionPackager:
             flattened_config["config"]["extensions"] = get_relative_paths(
                 spack.extensions.get_extension_paths(), self.env.path, self.extensions
             )
+        # Spack forbids environments to set config:environments_root (an error when the
+        # environment is read), so it is not copied from the merged configuration.
+        flattened_config["config"].pop("environments_root", None)
         if self.keep_lock:
             # The locked specs are already built, so their source paths are not needed
             flattened_config.pop("develop", None)
